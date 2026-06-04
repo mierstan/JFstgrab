@@ -1,0 +1,33 @@
+# JFstgrab CI — build verification
+name: build
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build-student:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet build student-client/JFstgrab.Service -c Release
+      - run: dotnet build student-client/JFstgrab.Tray -c Release
+
+  typecheck-teacher:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+      - run: npm ci
+        working-directory: teacher-client
+      - run: npx tsc -p tsconfig.main.json --noEmit
+        working-directory: teacher-client
+      - run: npx tsc --noEmit
+        working-directory: teacher-client

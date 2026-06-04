@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  JFstgrab 定制 Windows 应答文件 (Autounattend.xml)
+  ================================================
+  用途：Windows 10/11 LTSC 无人值守安装，自动配置系统参数
+  
+  关键设置说明：
+  - 创建受限本地学生账户 (Student/Student@123)
+  - 跳过 OOBE 向导，自动登录
+  - 配置时区和语言
+  - 分区与安装选项
+
+  使用方法：
+  1. 将本文件放入 Windows 安装 U 盘根目录
+  2. 或使用 Windows ADK 集成到 WIM 镜像中
+  3. 也可在 sysprep 阶段使用：sysprep /generalize /oobe /unattend:Autounattend.xml
+-->
+<unattend xmlns="urn:schemas-microsoft-com:unattend">
+    <settings pass="windowsPE">
+        <!-- 安装阶段配置：语言、键盘、磁盘分区 -->
+        <component name="Microsoft-Windows-International-Core-WinPE"
+            processorArchitecture="amd64"
+            publicKeyToken="31bf3856ad364e35"
+            language="neutral"
+            versionScope="nonSxS">
+            <SetupUILanguage>
+                <UILanguage>zh-CN</UILanguage>
+            </SetupUILanguage>
+            <InputLocale>0804:00000804</InputLocale> <!-- 中文(简体) - 美式键盘 -->
+            <SystemLocale>zh-CN</SystemLocale>
+            <UILanguage>zh-CN</UILanguage>
+            <UserLocale>zh-CN</UserLocale>
+        </component>
+
+        <component name="Microsoft-Windows-Setup"
+            processorArchitecture="amd64"
+            publicKeyToken="31bf3856ad364e35"
+            language="neutral"
+            versionScope="nonSxS">
+            <DiskConfiguration>
+                <Disk wcm:action="add">
+                    <CreatePartitions>
+                        <!-- EFI 系统分区 (100MB) -->
+                        <CreatePartition wcm:action="add">
+                            <Order>1</Order>
+                            <Size>100</Size>
+                            <Type>EFI</Type>
+                        </CreatePartition>
+                        <!-- MSR 保留分区 (16MB) -->
+                        <CreatePartition wcm:action="add">
+                            <Order>2</Order>
+                            <Size>16</Size>
+                            <Type>MSR</Type>
+                        </CreatePartition>
+                        <!-- Windows 主分区 (剩余全部空间) -->
+                        <CreatePartition wcm:action="add">
+                            <Order>3</Order>
+                            <Extend>true</Extend>
+                            <Type>Primary</Type>
+                        </CreatePartition>
+                    </CreatePartitions>
+                    <ModifyPartitions>
+                        <ModifyPartition wcm:action="add">
+                            <Order>1</Order>
+                            <PartitionID>1</PartitionID>
+                            <Format>FAT32</Format>
+                            <Label>System</Label>
+                        </ModifyPartition>
+                        <ModifyPartition wcm:action="add">
+                            <Order>3</Order>
+                            <PartitionID>3</PartitionID>
+                            <Format>NTFS</Format>
+                            <Label>Windows</Label>
+                        </ModifyPartition>
+                    </ModifyPartitions>
+                    <DiskID>0</DiskID>
+                    <WillWipeDisk>true</WillWipeDisk> <!-- 注意：会清空整个磁盘！注释掉可保留原有数据 -->
+                </Disk>
+                <WillShowUI>OnError</WillShowUI>
+            </DiskConfiguration>
+            <ImageInstall>
+                <OSImage>
+                    <InstallTo>
+                        <DiskID>0</DiskID>
+                        <PartitionID>3</PartitionID>
+                    </InstallTo>
+                </OSImage>
+            </ImageInstall>
+            <UserData>
+                <AcceptEula>true</AcceptEula>
+                <FullName>Student</FullName>
+                <Organization>JFstgrab Lab</Organization>
+            </UserData>
+        </component>
+    </settings>
+
+    <settings pass="offlineServicing">
+        <!-- 离线服务阶段：注入驱动和补丁 -->
+        <!-- 此处可添加对 JFstgrab 驱动和服务的预加载 -->
+        <component name="Microsoft-Windows-PnpCustomizationsNonWinPE"
+            processorArchitecture="amd64"
+            publicKeyToken="31bf3856ad364e35"
+            language="neutral"
+            versionScope="nonSxS">
+            <DriverPaths>
+                <!-- 如需注入驱动，在此添加路径 -->
+                <!-- <PathAndCredentials wcm:action="add" wcm:keyValue="1">
+                    <Path>C:\Drivers\JfstgrabDrv</Path>
+                </PathAndCredentials> -->
+            </DriverPaths>
+        </component>
+    </settings>
+
+    <settings pass="oobeSystem">
+        <!-- OOBE 阶段：创建用户账户，自动登录 -->
+        <component name="Microsoft-Windows-Shell-Setup"
+            processorArchitecture="amd64"
+            publicKeyToken="31bf3856ad364e35"
+            language="neutral"
+            versionScope="nonSxS">
+            <!-- 自动登录设置（OS 首次启动后自动进入桌面） -->
+            <AutoLogon>
+                <Password>
+                    <Value>Student@123</Value>
+                    <PlainText>true</PlainText>
+                </Password>
+                <Enabled>true</Enabled>
+                <LogonCount>3</LogonCount> <!-- 自动登录 3 次，之后需手动输入 -->
+                <Username>Student</Username>
+            </AutoLogon>
+
+            <!-- OOBE 信息 -->
+            <OOBE>
+                <HideEULAPage>true</HideEULAPage>
+                <HideOEMRegistrationScreen>true</HideOEMRegistrationScreen>
+                <HideOnlineAccountScreens>true</HideOnlineAccountScreens>
+                <HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE>
+                <SkipMachineOOBE>true</SkipMachineOOBE>
+                <SkipUserOOBE>true</SkipUserOOBE>
+                <NetworkLocation>Work</NetworkLocation>
+                <ProtectYourPC>3</ProtectYourPC> <!-- 3 = Do not protect -->
+            </OOBE>
+
+            <!-- 创建本地学生账户 (标准用户, 非管理员) -->
+            <UserAccounts>
+                <LocalAccounts>
+                    <LocalAccount wcm:action="add">
+                        <Password>
+                            <Value>Student@123</Value>
+                            <PlainText>true</PlainText>
+                        </Password>
+                        <Description>机房学生账户 — 受管制的标准用户</Description>
+                        <DisplayName>Student</DisplayName>
+                        <Group>Users</Group> <!-- Users 组 = 标准用户，非管理员 -->
+                        <Name>Student</Name>
+                    </LocalAccount>
+                </LocalAccounts>
+                <!-- 可选：启用内置 Administrator 并设密码（供维护用） -->
+                <AdministratorPassword>
+                    <Value>Admin@JFstgrab586653</Value>
+                    <PlainText>true</PlainText>
+                </AdministratorPassword>
+            </UserAccounts>
+
+            <!-- 首次登录后自动运行的脚本：系统加固 + 服务注册 -->
+            <FirstLogonCommands>
+                <SynchronousCommand wcm:action="add">
+                    <Order>1</Order>
+                    <Description>JFstgrab 系统加固与安装</Description>
+                    <!-- 注意：该路径需要在部署前将脚本集成到镜像中 -->
+                    <CommandLine>powershell.exe -ExecutionPolicy Bypass -File "C:\JFstgrab\deployment\hardening.ps1"</CommandLine>
+                    <RequiresUserInput>false</RequiresUserInput>
+                </SynchronousCommand>
+            </FirstLogonCommands>
+        </component>
+    </settings>
+
+    <settings pass="specialize">
+        <!-- 系统特化阶段：网络配置、计算机命名 -->
+        <component name="Microsoft-Windows-Shell-Setup"
+            processorArchitecture="amd64"
+            publicKeyToken="31bf3856ad364e35"
+            language="neutral"
+            versionScope="nonSxS">
+            <!-- 计算机名模板（* 将被序列号替换）= PC-STU-XXX -->
+            <ComputerName>PC-STU-*</ComputerName>
+            <TimeZone>China Standard Time</TimeZone> <!-- 北京时间 UTC+8 -->
+            <RegisteredOrganization>JFstgrab Lab</RegisteredOrganization>
+            <RegisteredOwner>Student</RegisteredOwner>
+        </component>
+
+        <component name="Microsoft-Windows-TerminalServices-LocalSessionManager"
+            processorArchitecture="amd64"
+            publicKeyToken="31bf3856ad364e35"
+            language="neutral"
+            versionScope="nonSxS">
+            <fDenyTSConnections>false</fDenyTSConnections> <!-- 启用远程桌面(可选) -->
+        </component>
+    </settings>
+
+    <!-- 注意：应答文件中不包含产品密钥 -->
+    <!-- 如果使用 LTSC 版本，需另行准备 KMS 或 MAK 密钥 -->
+</unattend>
